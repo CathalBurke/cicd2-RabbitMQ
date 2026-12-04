@@ -1,1 +1,1 @@
-# cicd2-lab7-rabbitmq
+# cicd2-rabbitmq
