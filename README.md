@@ -45,3 +45,52 @@ The event loop is the scheduler for async code. When a function hits await on a 
 Added `delivery_method: str` to `OrderRequest` and printed it in the worker. With the worker stopped, I sent 2 orders and the queue showed Ready = 2. After restarting the worker, it printed:
     Processed: 2 x Phone (delivery)
     Processed: 1 x Laptop (collection)
+
+
+---
+
+# Lab 8 – Fanout and Topic Routing
+
+### Fanout queues (one publish → Ready = 1 in both)
+![Fanout queues](docs/fanout-queues.png)
+
+### Topic bindings
+![Topic bindings](docs/topic-bindings.png)
+
+### Topic routing predictions
+
+| Routing key | order.* | payment.# |
+|---|---|---|
+| order.created | Yes | No |
+| order.cancelled | Yes | No |
+| payment.success | No | Yes |
+| payment.failed.card | No | Yes |
+| order.created.online | No | No |
+| payment | No | Yes |
+
+Result: lab8.orders Ready = 2, lab8.payments Ready = 3. `order.created.online` matched neither binding and was dropped.
+
+### Audit subscriber
+lab8.audit (bound with `order.#` and `payment.#`) received all 3 test messages, Ready = 3. It received `order.created.online`, which lab8.orders did not, because `order.#` matches one or more words after `order.` while `order.*` matches exactly one. The Orders and Payments listeners still got their own copies, so the audit queue did not take messages away from them.
+
+## Questions
+
+**1. What is the difference between two consumers sharing one queue and two subscriber queues bound to a fanout exchange?**
+
+Two consumers on one queue compete, so each message goes to only one of them (Lab 7). With fanout, each bound queue gets its own copy of every message, so lab8.notify and lab8.analytics both received every OrderCreated event.
+
+**2. When Analytics was stopped, what happened to its Ready count and to Notification processing?**
+
+lab8.analytics Ready went up to 1 because its copy of order 203 waited in its queue, while Notification kept processing normally. When Analytics restarted, it received 203 straight away and Ready went back to 0.
+
+**3. What is the difference between order.* and order.#? Give an example that matches one but not the other.**
+
+`*` matches exactly one word and `#` matches zero or more words. `order.created.online` matches `order.#` but not `order.*`.
+
+**4. Why did the event_listener.py program work for different queues without new Python code?**
+
+The queue name is passed as a command-line argument, and the routing is decided by the exchange bindings configured in RabbitMQ, not by the Python code. The same listener just consumes whatever queue it is pointed at.
+
+**5. What is a poison message, and why does dead lettering require a configured route?**
+
+A poison message keeps failing every time it is processed (e.g. malformed JSON), so retrying it forever blocks the queue. RabbitMQ doesn't know a message is bad: the consumer must reject it without requeue, and a dead-letter exchange must be configured on the queue, otherwise the rejected message is simply discarded.
