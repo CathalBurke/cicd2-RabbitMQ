@@ -71,7 +71,7 @@ Added `delivery_method: str` to `OrderRequest` and printed it in the worker. Wit
 Result: lab8.orders Ready = 2, lab8.payments Ready = 3. `order.created.online` matched neither binding and was dropped.
 
 ### Audit subscriber
-lab8.audit (bound with `order.#` and `payment.#`) received all 3 test messages, Ready = 3. It received `order.created.online`, which lab8.orders did not, because `order.#` matches one or more words after `order.` while `order.*` matches exactly one. The Orders and Payments listeners still got their own copies, so the audit queue did not take messages away from them.
+lab8.audit (bound with `order.#` and `payment.#`) received all 3 test messages, Ready = 3. It received `order.created.online`, which lab8.orders did not, because `order.#` matches any number of words after `order.` while `order.*` matches exactly one. The Orders and Payments listeners still got their own copies, so the audit queue did not take messages away from them.
 
 ## Questions
 
